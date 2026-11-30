@@ -6,6 +6,12 @@ All notable changes to this project. The format follows
 
 ## [Unreleased]
 
+### Added
+- `tests/integration/kuma-integration.sh`: the checks against a real,
+  throwaway Uptime Kuma 2.5.12 (Docker, `127.0.0.1` only, pinned by digest):
+  stored heartbeat status and message, special characters, unknown token,
+  paused monitor, stopped Kuma. Runs in CI on x86_64 and ARM64.
+
 ### Fixed
 - `docs/DEPENDENCIES.md`: Raspberry Pi 5 result updated to the v1.0.0 run
   (312 passed); it still showed the earlier 294.

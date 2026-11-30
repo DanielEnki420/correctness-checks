@@ -97,7 +97,10 @@ fields are verified as well.
 
 The test suite runs every check under `env -i` with a generated config whose
 `KUMA_BASE` points at a stub on `127.0.0.1`; the harness refuses any other
-target, and fails if a push carries a token it did not issue.
+target, and fails if a push carries a token it did not issue. The Kuma
+integration test starts its own throwaway Kuma container on `127.0.0.1` and
+builds `KUMA_BASE` from that container's port; it cannot reach another
+instance.
 
 ## Out of scope
 

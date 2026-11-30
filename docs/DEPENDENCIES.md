@@ -27,6 +27,7 @@ Python's `tarfile` (gzip, bzip2 and xz are recognised automatically).
 | everything above | the suite runs the real checks |
 | `dig` and `drill` | DNS tests run once per tool; missing ones are reported as *not executed* (or fail with `CC_TEST_REQUIRE_ALL=1`) |
 | `shellcheck` | lint for `checks/`, `lib/`, `tests/` |
+| `docker` | only `tests/integration/kuma-integration.sh` (throwaway Uptime Kuma, image pinned by digest) |
 | `ruff` (pinned in `.github/workflows/ci.yml`) | lint + format check for `lib/*.py`, `tests/*.py`; config in `ruff.toml` |
 
 The test stubs (`tests/kuma-stub.py`, `tests/dns-stub.py`,
