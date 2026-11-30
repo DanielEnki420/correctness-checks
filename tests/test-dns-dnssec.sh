@@ -18,6 +18,7 @@ for tool in dig drill; do
   sec_case $tool "validated + broken rejected"          signed.test broken.test 0 up "broken signature rejected"
   sec_case $tool "...with CD confirmation"              signed.test broken.test 0 up "rejected" DNSSEC_CD_CONFIRM=1
   sec_case $tool "CD confirmation: SERVFAIL not from validation" signed.test broken-dead.test 1 down "not caused by validation" DNSSEC_CD_CONFIRM=1
+  sec_case $tool "CD answer for the broken domain claims 'ad' (final audit 6)" signed.test broken-adcd.test 1 down "cannot be trusted" DNSSEC_CD_CONFIRM=1
   sec_case $tool "no 'ad' flag: validation off"         unsigned.test broken.test 1 down "NOT validated"
   sec_case $tool "ad on NXDOMAIN is not a pass (regression)" signed-nx.test broken.test 1 down "NXDOMAIN, expected NOERROR"
   sec_case $tool "ad on NOERROR without data"           signed-nodata.test broken.test 1 down "without an A record"

@@ -68,9 +68,21 @@ def parse_int_text(raw):
     raise BadDataError(f"unparseable value {raw.strip()!r}")
 
 
+def no_duplicates(pairs):
+    """object_pairs_hook: reject {"k": 1, "k": 2}. json.loads would silently keep
+    the LAST value, so a document could say two things and we would believe
+    whichever came second."""
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key '{key}'")
+        seen[key] = value
+    return seen
+
+
 def from_json(text):
     try:
-        doc = json.loads(text)
+        doc = json.loads(text, object_pairs_hook=no_duplicates)
     except ValueError as e:
         raise BadDataError(f"invalid JSON: {e}") from e
     if not isinstance(doc, dict):

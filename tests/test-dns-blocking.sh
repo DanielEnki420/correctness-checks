@@ -28,6 +28,12 @@ for tool in dig drill; do
   block_case $tool "REFUSED not accepted by default"     ads-refused.test  control.test 1 down "REFUSED is not a blocking answer"
   block_case $tool "REFUSED accepted when configured"    ads-refused.test  control.test 0 up "1/1 blocked" BLOCK_ACCEPT_RCODES=NOERROR,NXDOMAIN,REFUSED
   block_case $tool "control returns 0.0.0.0 (regression)" ads-null.test    control-null.test 1 down "over-blocking"
+  block_case $tool "AAAA leak ignored by default"        ads-v6leak.test   control.test 0 up "1/1 blocked"
+  block_case $tool "AAAA leak with BLOCK_CHECK_AAAA=1 (final audit 5)" ads-v6leak.test control.test 1 down "NOT blocked (AAAA), resolves to 2001:db8::7" BLOCK_CHECK_AAAA=1
+  block_case $tool "AAAA sinkhole :: counts as blocked"  ads-v6null.test   control.test 0 up "1/1 blocked" BLOCK_CHECK_AAAA=1
+  block_case $tool "AAAA NODATA / NXDOMAIN blocked"      ads-null.test,ads-nx.test control.test 0 up "2/2 blocked" BLOCK_CHECK_AAAA=1
+  block_case $tool "AAAA: SERVFAIL is not blocked"       ads-sf.test       control.test 1 down "SERVFAIL" BLOCK_CHECK_AAAA=1
+  block_case $tool "BLOCK_CHECK_AAAA invalid"            ads-null.test     control.test 2 down "BLOCK_CHECK_AAAA" BLOCK_CHECK_AAAA=yes
   block_case $tool "control NOERROR without address"     ads-null.test     control-empty.test 1 down "over-blocking"
   block_case $tool "control NXDOMAIN"                    ads-null.test     control-nx.test 1 down "NXDOMAIN"
   block_case $tool "control SERVFAIL"                    ads-null.test     control-sf.test 1 down "SERVFAIL"

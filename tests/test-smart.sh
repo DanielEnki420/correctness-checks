@@ -40,6 +40,8 @@ smart_case "wear over a custom limit"           1 down "wear 3%"          "$SM/o
 smart_case "spare below threshold"              1 down "below threshold"  "$(derive 's/^available_spare	.*/available_spare : 5%/' txt sp.txt)"
 smart_case "critical_warning 0x1 in HEX (regression)" 1 down "critical_warning=0x01" "$(derive 's/^critical_warning.*/critical_warning : 0x1/' txt hex.txt)"
 smart_case "critical_warning 0x04 names the bit" 1 down "reliability degraded" "$(derive 's/^critical_warning.*/critical_warning : 0x04/' txt hex4.txt)"
+printf '{"critical_warning":4,' > "$SM/dup.json"; sed 's/^{//' "$SM/ok.json" >> "$SM/dup.json"
+smart_case "duplicate JSON key hides a warning (final audit 2)" 1 down "duplicate key" "$SM/dup.json"
 smart_case "critical_warning in JSON"           1 down "critical_warning=0x08" "$(derive 's/"critical_warning":0/"critical_warning":8/' json cw.json)"
 smart_case "verbose JSON: critical_warning object" 1 down "critical_warning=0x02" "$(derive 's/"critical_warning":0/"critical_warning":{"value":2,"temp_threshold":1}/' json cwo.json)"
 smart_case "threshold line BEFORE spare line (regression)" 1 down "spare blocks 5%" \

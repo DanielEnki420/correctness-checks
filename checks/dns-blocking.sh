@@ -12,6 +12,10 @@
 #   * NOERROR with no address (NODATA)  (NODATA mode)
 #   * NOERROR with only sinkhole addresses, 0.0.0.0 / :: by default
 #   * REFUSED, only if listed in BLOCK_ACCEPT_RCODES
+#
+# Optional (BLOCK_CHECK_AAAA=1): the same rules for the AAAA query. A blocker
+# that sinkholes A but passes AAAA through still serves the ads to every
+# IPv6-capable client.
 set -uo pipefail
 . "$(dirname "$0")/../lib/common.sh"
 . "$(dirname "$0")/../lib/resolver.sh"
@@ -21,6 +25,8 @@ cc_resolver_init
 cc_default BLOCK_DOMAINS "doubleclick.net,googleadservices.com"
 cc_default CONTROL_DOMAIN example.com
 cc_default BLOCK_ACCEPT_RCODES "NOERROR,NXDOMAIN"
+cc_default BLOCK_CHECK_AAAA 0
+cc_require_bool BLOCK_CHECK_AAAA
 IFS=',' read -r -a BLOCKED <<< "${BLOCK_DOMAINS// /}"
 IFS=',' read -r -a ACCEPT <<< "${BLOCK_ACCEPT_RCODES// /}"
 SINKHOLE_EXTRA="${BLOCK_SINKHOLE_IPS:-}"
@@ -48,21 +54,31 @@ real_addresses() {
 }
 
 PROBLEMS=()
+# is_blocked DOMAIN TYPE: 0 = blocked; otherwise the reason goes to PROBLEMS.
+is_blocked() {
+  local d="$1" t="$2" tag="" real
+  [ "$t" = A ] || tag=" ($t)"
+  cc_dns_query "$d" "$t"
+  if [ "$DNS_STATE" != ok ]; then
+    PROBLEMS+=("$d$tag: cannot verify, $DNS_STATE ($DNS_ERROR)")
+  elif ! accepted "$DNS_RCODE"; then
+    PROBLEMS+=("$d$tag: $DNS_RCODE is not a blocking answer")
+  elif [ "$DNS_RCODE" != NOERROR ]; then
+    return 0                               # NXDOMAIN, or REFUSED if accepted
+  elif ! real=$(real_addresses); then      # fail closed, never "blocked"
+    PROBLEMS+=("$d$tag: cannot evaluate answer records")
+  elif [ -n "$real" ]; then
+    PROBLEMS+=("$d: NOT blocked$tag, resolves to $real")
+  else
+    return 0                               # NODATA or sinkhole addresses only
+  fi
+  return 1
+}
+
 blocked=0
 for d in "${BLOCKED[@]}"; do
-  cc_dns_query "$d" A
-  if [ "$DNS_STATE" != ok ]; then
-    PROBLEMS+=("$d: cannot verify, $DNS_STATE ($DNS_ERROR)")
-  elif ! accepted "$DNS_RCODE"; then
-    PROBLEMS+=("$d: $DNS_RCODE is not a blocking answer")
-  elif [ "$DNS_RCODE" != NOERROR ]; then
-    blocked=$((blocked + 1))               # NXDOMAIN, or REFUSED if accepted
-  elif ! real=$(real_addresses); then      # fail closed, never "blocked"
-    PROBLEMS+=("$d: cannot evaluate answer records")
-  elif [ -n "$real" ]; then
-    PROBLEMS+=("$d: NOT blocked, resolves to $real")
-  else
-    blocked=$((blocked + 1))               # NODATA or sinkhole addresses only
+  if is_blocked "$d" A && { [ "$BLOCK_CHECK_AAAA" = 0 ] || is_blocked "$d" AAAA; }; then
+    blocked=$((blocked + 1))
   fi
 done
 
@@ -83,4 +99,5 @@ fi
 if [ "${#PROBLEMS[@]}" -gt 0 ]; then
   cc_fail "$blocked/${#BLOCKED[@]} blocked; $(printf '%s; ' "${PROBLEMS[@]}")"
 fi
-cc_ok "$blocked/${#BLOCKED[@]} blocked, $CONTROL_DOMAIN resolves to ${ctrl%% *}"
+v6=""; [ "$BLOCK_CHECK_AAAA" = 1 ] && v6=" (A and AAAA)"
+cc_ok "$blocked/${#BLOCKED[@]} blocked$v6, $CONTROL_DOMAIN resolves to ${ctrl%% *}"

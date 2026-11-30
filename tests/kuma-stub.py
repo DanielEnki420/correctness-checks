@@ -20,6 +20,7 @@ without any shared state:
     <token>                 200 {"ok":true}             (like Kuma)
     <token>--notfound       404 {"ok":false,"msg":...}  (like Kuma, bad token)
     <token>--okfalse        200 {"ok":false}
+    <token>--dupok          200 {"ok":false,"ok":true}  (duplicate key)
     <token>--http500        500 text/html
     <token>--badjson        200 <html>...
     <token>--empty          200 empty body
@@ -72,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(404, b'{"ok":false,"msg":"Monitor not found or not active."}')
         elif mode == "okfalse":
             self._reply(200, b'{"ok":false,"msg":"rejected"}')
+        elif mode == "dupok":
+            self._reply(200, b'{"ok":false,"ok":true}')
         elif mode == "http500":
             self._reply(500, b"<html>Internal Server Error</html>", "text/html")
         elif mode == "badjson":

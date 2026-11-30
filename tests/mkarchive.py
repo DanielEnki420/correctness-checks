@@ -11,6 +11,8 @@ SPEC forms:
 
 --age sets the archive's mtime to now minus SECONDS (negative = future).
 --truncate cuts the finished archive in half (a corrupt download/write).
+--bad-crc flips one bit of the gzip CRC32 in the trailer (data intact).
+--no-trailer removes the 8-byte gzip trailer (CRC32 + size) only.
 """
 
 import io
@@ -25,6 +27,7 @@ def main():
     out = args.pop(0)
     age = None
     truncate = False
+    damage = None
     specs = []
     while args:
         a = args.pop(0)
@@ -32,6 +35,8 @@ def main():
             age = float(args.pop(0))
         elif a == "--truncate":
             truncate = True
+        elif a in ("--bad-crc", "--no-trailer"):
+            damage = a
         else:
             specs.append(a)
     with tarfile.open(out, "w:gz") as tf:
@@ -63,6 +68,16 @@ def main():
         size = os.path.getsize(out)
         with open(out, "r+b") as f:
             f.truncate(size // 2)
+    if damage == "--bad-crc":
+        with open(out, "r+b") as f:
+            f.seek(-8, os.SEEK_END)
+            b = f.read(1)
+            f.seek(-8, os.SEEK_END)
+            f.write(bytes([b[0] ^ 0x01]))
+    elif damage == "--no-trailer":
+        size = os.path.getsize(out)
+        with open(out, "r+b") as f:
+            f.truncate(size - 8)
     if age is not None:
         t = time.time() - age
         os.utime(out, (t, t))

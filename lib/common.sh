@@ -59,8 +59,10 @@ cc_push() {
   errf="$CC_TMP/push-stderr"
   : > "$body"
   # The URL (with the token) goes to curl via stdin (-K -), not argv, so it
-  # does not show up in `ps` for other local users.
-  code=$(cc_curl_url_config "$KUMA_BASE/$CC_TOKEN" | cc_run $((CC_PUSH_TIMEOUT + 5)) curl -sS -G -K - \
+  # does not show up in `ps` for other local users. -q (must be the FIRST
+  # option) makes curl ignore ~/.curlrc: a proxy, "fail" or "location" there
+  # would otherwise change what this push does and where the token goes.
+  code=$(cc_curl_url_config "$KUMA_BASE/$CC_TOKEN" | cc_run $((CC_PUSH_TIMEOUT + 5)) curl -q -sS -G -K - \
            --max-time "$CC_PUSH_TIMEOUT" --connect-timeout "$CC_PUSH_TIMEOUT" \
            --proto '=http,https' --max-redirs 0 \
            -o "$body" -w '%{http_code}' \

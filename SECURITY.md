@@ -29,6 +29,14 @@ directory (Debian's user-private groups, umask 002) only produces a warning.
 They warn when the file is world-readable, because it contains push tokens.
 Use `chmod 600 config.env`.
 
+Reviewed again for 1.0.0 and kept as is. Known limits, documented rather than
+enforced: only the directory that directly holds the file is checked, not
+every parent; POSIX ACLs (`setfacl`) are not inspected, because the tools for
+reading them are not installed everywhere. If you use ACLs on that directory,
+make sure they do not grant write access to others. A group-writable
+directory stays a warning, not an error: with Debian's user-private groups
+(umask 002) the group is the user alone, and refusing it broke real setups.
+
 `SMART_SOURCE` (feed a captured smart-log instead of the disk) is a test hook:
 it is refused unless `CC_TEST_MODE=1`, so a stray setting cannot keep the SMART
 monitor green forever.
@@ -46,12 +54,28 @@ for `KUMA_BASE` when Kuma is not on the same host.
 URLs in `http-json.sh` messages are shown without credentials and query
 strings, because those messages are stored in Kuma.
 
+curl is always started with `-q`, so a `~/.curlrc` cannot add a proxy, follow
+redirects or otherwise change where the token is sent. Proxy environment
+variables are honoured deliberately.
+
+The repository itself is guarded: GitHub secret scanning and push protection
+are enabled, and `tests/secrets-guard.sh` runs in CI because a Kuma token has
+no pattern a generic scanner would recognise.
+
 ### sudo for SMART
 
 `disk-smart.sh` runs `sudo -n nvme smart-log`. Grant exactly that -- pin the
 binary, the subcommand and the device, as shown in the README -- and nothing
 broader. `SMART_DEVICE` must look like `/dev/...`, so it cannot be turned into
 an extra option.
+
+### Parsers
+
+JSON from Kuma, from the HTTP endpoint and from nvme-cli/smartctl is parsed
+with duplicate keys rejected: `{"ok": false, "ok": true}` would otherwise be
+read as accepted, because Python keeps the last value. `http-json.sh` limits
+the body while it downloads (`HTTP_MAX_BYTES`), so an endless response cannot
+fill the disk.
 
 ### Lock files
 
@@ -65,7 +89,9 @@ world-writable; a lock path that is a symlink is refused.
 
 `backup-archive.sh` reads archives with Python's `tarfile` and never extracts
 them to disk, except the single marker file for the optional SQLite check,
-which goes to a private temporary directory and is opened read-only.
+which goes to a private temporary directory and is opened read-only. It reads
+the compressed stream to its very end, so the gzip/bz2/xz checksum and length
+fields are verified as well.
 
 ### Tests never touch production
 

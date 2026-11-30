@@ -21,6 +21,16 @@ for mode in notfound okfalse http500 badjson empty reset; do
   expect_no_output "$TOKEN" "the push token"
 done
 
+new_case "Kuma answers {\"ok\":false,\"ok\":true} (final audit 2)" dupok
+write_config CC_TOKEN_TEMPLATE; run_check "$OK_CHECK"
+expect_exit 3; expect_push up "all fine"; expect_output "duplicate key"
+
+new_case "a .curlrc in HOME with a dead proxy does not affect the push (final audit 3)"
+write_config CC_TOKEN_TEMPLATE
+printf 'proxy = "http://127.0.0.1:1"\nfail\n' > "$T/home/.curlrc"
+run_check "$OK_CHECK"; rm -f "$T/home/.curlrc"
+expect_exit 0; expect_push up "all fine"
+
 new_case "check fails, Kuma answers 404" notfound
 write_config CC_TOKEN_TEMPLATE; run_check "$FAIL_CHECK"
 expect_exit 3; expect_push down "service broken"; expect_output "HTTP 404"
