@@ -1,0 +1,4 @@
+#!/bin/sh
+# A resolver process that crashes without printing a DNS response.
+echo "fatal: resolver crashed" >&2
+exit 7

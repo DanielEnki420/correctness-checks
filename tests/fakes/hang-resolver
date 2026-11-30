@@ -1,0 +1,4 @@
+#!/bin/sh
+# A resolver that hangs and ignores SIGTERM: only a hard kill ends it.
+trap '' TERM
+sleep 60

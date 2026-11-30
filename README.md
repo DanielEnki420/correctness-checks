@@ -67,12 +67,31 @@ useful faster than I expected.
 
 | Check | Asserts |
 |---|---|
-| `backup-archive.sh` | Newest archive is recent **and contains** a named file |
-| `disk-smart.sh` | NVMe wear, media errors, spare blocks below threshold |
-| `dns-dnssec.sh` | Valid signature authenticated **and** broken one rejected |
-| `dns-blocking.sh` | Test domains blocked **and** a control domain still resolves |
-| `http-json.sh` | A JSON field exists, is numeric, and is above a floor |
+| `backup-archive.sh` | Newest archive is recent, readable to the end, and contains the **exact** file path as a regular, non-empty file -- optionally a SQLite database that passes `PRAGMA integrity_check` |
+| `disk-smart.sh` | NVMe critical warning, media errors, wear and spare blocks -- from `nvme smart-log -o json`, text output as fallback, every field required |
+| `dns-dnssec.sh` | Signed domain: NOERROR + `ad` flag + an A record. Broken domain: rcode SERVFAIL. Optionally: SERVFAIL disappears with checking disabled |
+| `dns-blocking.sh` | Test domains get a real blocking answer (NXDOMAIN, NODATA, sinkhole IP) **and** a control domain resolves to a real address |
+| `http-json.sh` | HTTP 2xx, valid JSON, and a real JSON number at a path above a floor |
 | `00-template.sh` | Skeleton for writing your own |
+
+"No answer" is never read as "blocked", "rejected" or "fine". A timeout, a
+crashed resolver, SERVFAIL where a blocking answer was expected, an HTML login
+page instead of JSON -- each of those is a failure with its own message.
+
+## Exit codes
+
+Every check uses the same four:
+
+| Code | Meaning | Pushed to Kuma |
+|---|---|---|
+| `0` | Check passed **and** Kuma accepted the push | `up` |
+| `1` | Check failed | `down` |
+| `2` | Configuration or execution error, or the previous run of the same check is still active | `down` (nothing for "still active") |
+| `3` | The result could not be delivered: transport error, HTTP error, or a Kuma answer other than `{"ok":true}` | attempted, not confirmed |
+
+A check that could not deliver its result never exits `0`, and a check that
+ends without reporting anything at all (a bug, a signal) pushes `down` from an
+exit trap. The dead man's switch below still catches the rest.
 
 ## Setup
 
@@ -80,8 +99,15 @@ useful faster than I expected.
 git clone <this repo> && cd correctness-checks
 cp config.example.env config.env && chmod 600 config.env
 $EDITOR config.env                       # KUMA_BASE + one token per check
-./checks/disk-smart.sh                   # try one
+./checks/disk-smart.sh; echo "exit $?"   # try one
 ```
+
+`config.env` is sourced by bash, so the checks refuse it when it is group- or
+world-writable or owned by another user, and they refuse placeholder tokens
+such as `changeme`. Every setting is validated before it is used: a
+`SMART_WEAR_LIMIT=abc` used to make the wear comparison silently false; now it
+is a configuration error (exit 2, pushed as `down`). All options are listed in
+`config.example.env`.
 
 Create a **Push** monitor in Uptime Kuma for each check, copy its token into
 `config.env`, then run the checks from cron:
@@ -95,16 +121,74 @@ Create a **Push** monitor in Uptime Kuma for each check, copy its token into
 Set each monitor's **heartbeat interval slightly longer than its cron
 interval**. If the script dies, the missing push turns it red by itself.
 
+With Pi-hole's "IP" blocking mode, blocked domains resolve to the Pi-hole's
+own LAN address: add it to `BLOCK_SINKHOLE_IPS`, otherwise they are reported as
+*not blocked*. `dns-dnssec.sh` proves that the resolver you query delivers
+validated answers -- a non-validating forwarder in front of a validating
+upstream passes too. Set `DNSSEC_CD_CONFIRM=1` to also prove that the SERVFAIL
+for the broken domain comes from validation, not from an upstream outage.
+
+Overlapping runs of the same check are prevented with `flock` (a `mkdir` lock
+where `flock` is missing); every external command runs under `timeout` with a
+hard `SIGKILL` after `CC_KILL_AFTER` seconds, so a hung `docker exec` cannot
+stall cron.
+
+`disk-smart.sh` needs a sudoers rule for nvme-cli, for example:
+
+```sudoers
+monitor ALL=(root) NOPASSWD: /usr/sbin/nvme smart-log -o json /dev/nvme0n1, /usr/sbin/nvme smart-log /dev/nvme0n1
+```
+
+Runtime and test dependencies are listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
+## Upgrading from the first version
+
+Existing `config.env` files keep working -- no key was renamed, every new key
+is optional. Behaviour that changed on purpose:
+
+- **`BACKUP_MARKER` is an exact path now**, not a substring of the listing.
+  `data/db.sqlite3.old` no longer satisfies `data/db.sqlite3`. If your archive
+  has a varying top-level directory, set `BACKUP_MARKER_MATCH=suffix`. When the
+  marker is missing, the failure message lists similar paths found in the archive.
+- **Config errors exit 2** (was 1), push failures exit 3 (were ignored).
+- **`dns-blocking.sh` works with drill** (the default `RESOLVER_CMD`; it used
+  `dig +short` syntax before) and honours `RESOLVER_PORT`.
+- **`dns-dnssec.sh` works with dig** (it used drill-only flags before).
+- Placeholder tokens and group/world-writable configs are rejected.
+
 ## Tests
 
 ```bash
-./tests/run-tests.sh
+tests/run-tests.sh                       # everything available on this machine
+tests/run-tests.sh backup dns-blocking   # selected files from tests/test-*.sh
+CC_TEST_REQUIRE_ALL=1 tests/run-tests.sh # missing dig/drill = failure (CI)
 ```
 
-Pushes go to `tests/kuma-stub.py`, never to a real monitor. That is structural,
-not a convention: while writing these checks we copied one for testing and left
-the **real** push token in it. The simulated failure went to the production
-monitor and turned it red.
+Every case asserts the exit code, the pushed status, the push token and the
+message. Everything runs against local stubs on `127.0.0.1` with ports chosen
+by the OS: `tests/kuma-stub.py` (push endpoint, including 404, 500, invalid
+JSON, hangs and resets), `tests/dns-stub.py` (NXDOMAIN, SERVFAIL, NODATA,
+sinkhole answers, `ad` flags, timeouts, garbage), `tests/http-stub.py`. Checks
+run under `env -i`, so nothing from your shell -- or your real `config.env` --
+leaks in; each case gets a unique token and the suite fails if any push
+carries a token it did not issue.
+
+That isolation is structural, not a convention: while writing these checks we
+copied one for testing and left the **real** push token in it. The simulated
+failure went to the production monitor and turned it red.
+
+Tests that need a tool which is not installed (typically `drill` on macOS)
+are listed as *not executed* in the summary -- never silently passed.
+
+## Platforms
+
+Tested on **Linux aarch64** (Debian 12 bookworm and Debian 13 trixie, the
+bases of Raspberry Pi OS) and **macOS arm64** (bash 3.2, BSD userland); CI runs
+the full suite with dig and drill on Ubuntu 24.04 x86_64 and ARM64. Not
+verified on real Raspberry Pi hardware or against a physical NVMe drive -- the
+SMART parsing is tested with fixtures built from nvme-cli's JSON printer
+(`avail_spare`, `spare_thresh`, `percent_used`, ...). Run
+`tests/run-tests.sh` on the Pi itself before relying on it there.
 
 ## Three traps worth knowing
 
@@ -115,7 +199,7 @@ This produced a false "backup incomplete" alarm on a provably complete archive.
 
 **`python3 - <<'PY'` cannot take piped data.** `python3 -` reads the *program*
 from stdin, so the heredoc replaces your input and the script sees nothing.
-Put the parser in its own file (see `lib/json-field.py`). The same applies to
+Put the parser in its own file (see `lib/*.py`). The same applies to
 `python3 -c "..."` in double quotes, where the shell expands `$` inside your
 source first.
 
@@ -123,6 +207,10 @@ source first.
 path by pointing at a nonexistent binary throws `FileNotFoundError` before your
 error handling runs — so both the broken and the fixed version fail identically
 and you have proven nothing. Use a stub that *exists* and exits non-zero.
+
+## Security
+
+See [SECURITY.md](SECURITY.md).
 
 ## License
 
