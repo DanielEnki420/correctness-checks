@@ -29,7 +29,7 @@ SOURCE_NOTE=""
 if [ -n "${SMART_SOURCE:-}" ]; then
   [ "${CC_TEST_MODE:-0}" = 1 ] \
     || cc_config_error "SMART_SOURCE is a test hook (needs CC_TEST_MODE=1): remove it from config/environment"
-  [ -f "$SMART_SOURCE" ] && [ -r "$SMART_SOURCE" ] || cc_fail "test source unreadable: $SMART_SOURCE"
+  { [ -f "$SMART_SOURCE" ] && [ -r "$SMART_SOURCE" ]; } || cc_fail "test source unreadable: $SMART_SOURCE"
   SMART=$(cat "$SMART_SOURCE")
   SOURCE_NOTE=" [test source]"
 else

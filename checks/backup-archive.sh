@@ -27,7 +27,7 @@ cc_require_uint BACKUP_MIN_BYTES 0 999999999
 cc_require_uint BACKUP_TIMEOUT 10 86400
 cc_require_enum BACKUP_MARKER_MATCH exact suffix
 cc_require_bool BACKUP_SQLITE_CHECK
-[ -d "$BACKUP_DIR" ] && [ -r "$BACKUP_DIR" ] && [ -x "$BACKUP_DIR" ] \
+{ [ -d "$BACKUP_DIR" ] && [ -r "$BACKUP_DIR" ] && [ -x "$BACKUP_DIR" ]; } \
   || cc_config_error "BACKUP_DIR is not a readable directory: $BACKUP_DIR"
 case "$BACKUP_GLOB" in */*) cc_config_error "BACKUP_GLOB must be a file pattern, not a path" ;; esac
 
