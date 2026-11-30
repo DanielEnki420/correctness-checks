@@ -35,6 +35,7 @@ ROUTES = {
     "/notfound": (404, J, b'{"data":{"count":42}}'),
     "/redirect": (302, J, b'{"data":{"count":42}}'),
     "/nocontent": (204, J, b""),
+    "/dupkey": (200, J, b'{"data":{"count":0,"count":42}}'),
 }
 
 
@@ -43,6 +44,22 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/hang":
             time.sleep(30)
             return
+        if self.path == "/endless":
+            # chunked, no Content-Length, never ends: only a limit enforced
+            # DURING the transfer stops this before the timeout
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(200)
+            self.send_header("Content-Type", J)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            chunk = b"x" * 65536
+            try:
+                head = b'{"data":{"count":42},"pad":"'
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(head), head))
+                while True:
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+            except OSError:
+                return
         if self.path == "/big":
             body = b'{"data":{"count":42},"pad":"' + b"x" * (2 * 1024 * 1024) + b'"}'
             code, ctype = 200, J

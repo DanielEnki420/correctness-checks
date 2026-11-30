@@ -10,7 +10,10 @@ Checks, in order -- the first problem fails the check:
   1. at least one archive matches DIR/GLOB, and stat() works on all of them
   2. the newest one is a regular, non-empty file
   3. its modification time is not in the future and younger than --max-age-s
-  4. it can be read to the end (a truncated or corrupt archive fails here)
+  4. it can be read to the end, including the compression trailer: a
+     truncated archive, a wrong gzip CRC32/size or a missing trailer fail
+     here (tarfile alone stops at the tar end marker and never reaches the
+     gzip trailer, so a damaged one went unnoticed)
   5. it contains exactly the member path --marker (leading "./" ignored);
      "data/db.sqlite3.old" or "x/data/db.sqlite3" do NOT count unless
      --match suffix is given, which also accepts "<anything>/data/db.sqlite3"
@@ -31,6 +34,13 @@ import tarfile
 import tempfile
 import time
 import zlib
+
+try:
+    import lzma
+
+    LZMA_ERRORS = (lzma.LZMAError,)
+except ImportError:  # Python built without lzma
+    LZMA_ERRORS = ()
 
 FUTURE_TOLERANCE_S = 300
 
@@ -124,6 +134,10 @@ def run(a):
                     found = m  # last occurrence wins, like extraction does
                 elif os.path.basename(name) == os.path.basename(marker) and len(similar) < 3:
                     similar.append(m.name)
+            # Read the (decompressed) stream to its real end. Only then do
+            # gzip/bz2/xz verify their checksums and length fields.
+            while tf.fileobj.read(1024 * 1024):
+                pass
             if members == 0:
                 raise CheckFailedError(f"archive {base} contains no entries")
             if found is None:
@@ -145,7 +159,7 @@ def run(a):
                 )
             if a.sqlite:
                 check_sqlite(tf, found, marker)
-    except (tarfile.TarError, EOFError, OSError, zlib.error) as e:
+    except (tarfile.TarError, EOFError, OSError, zlib.error, *LZMA_ERRORS) as e:
         raise CheckFailedError(f"archive is corrupt, cannot read it to the end: {base} ({e})") from e
 
     extra = ", SQLite integrity ok" if a.sqlite else ""

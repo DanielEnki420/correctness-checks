@@ -33,6 +33,15 @@ http_case "truncated JSON"                       /invalid   data.count 1 down "n
 http_case "HTML login page with 200"             /html      data.count 1 down "not valid JSON"
 http_case "empty 200 body"                       /empty     data.count 1 down "empty response body"
 http_case "oversized body"                       /big       data.count 1 down "larger than"
+http_case "duplicate key (final audit 2)"        /dupkey    data.count 1 down "duplicate key"
+http_case "endless chunked body (final audit 4)" /endless   data.count 1 down "larger than" HTTP_TIMEOUT=20
+expect_faster_than 10
+new_case "a .curlrc in HOME with a dead proxy is ignored (final audit 3)"
+write_config CC_TOKEN_HTTP
+printf 'proxy = "http://127.0.0.1:1"\n' > "$T/home/.curlrc"
+run_check http-json.sh HTTP_URL="http://127.0.0.1:$HTTP_PORT/ok" HTTP_FIELD=data.count
+rm -f "$T/home/.curlrc"
+expect_exit 0; expect_push up "data.count = 42"
 http_case "endpoint hangs"                       /hang      data.count 1 down "timed out" HTTP_TIMEOUT=1
 expect_faster_than 10
 

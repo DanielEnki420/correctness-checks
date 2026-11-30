@@ -67,11 +67,11 @@ useful faster than I expected.
 
 | Check | Asserts |
 |---|---|
-| `backup-archive.sh` | Newest archive is recent, readable to the end, and contains the **exact** file path as a regular, non-empty file -- optionally a SQLite database that passes `PRAGMA integrity_check` |
+| `backup-archive.sh` | Newest archive is recent, readable to the end including the gzip/bz2/xz checksum, and contains the **exact** file path as a regular, non-empty file -- optionally a SQLite database that passes `PRAGMA integrity_check` |
 | `disk-smart.sh` | NVMe critical warning, media errors, wear and spare blocks -- from `nvme smart-log -o json`, text output as fallback, every field required |
-| `dns-dnssec.sh` | Signed domain: NOERROR + `ad` flag + an A record. Broken domain: rcode SERVFAIL. Optionally: SERVFAIL disappears with checking disabled |
-| `dns-blocking.sh` | Test domains get a real blocking answer (NXDOMAIN, NODATA, sinkhole IP) **and** a control domain resolves to a real address |
-| `http-json.sh` | HTTP 2xx, valid JSON, and a real JSON number at a path above a floor |
+| `dns-dnssec.sh` | Signed domain: NOERROR + `ad` flag + an A record. Broken domain: rcode SERVFAIL. Optionally: SERVFAIL disappears with checking disabled, without an `ad` flag |
+| `dns-blocking.sh` | Test domains get a real blocking answer (NXDOMAIN, NODATA, sinkhole IP) -- optionally for AAAA too -- **and** a control domain resolves to a real address |
+| `http-json.sh` | HTTP 2xx, valid JSON without duplicate keys, a body no larger than `HTTP_MAX_BYTES` (enforced while downloading), and a real JSON number at a path above a floor |
 | `00-template.sh` | Skeleton for writing your own |
 
 "No answer" is never read as "blocked", "rejected" or "fine". A timeout, a
@@ -126,7 +126,20 @@ own LAN address: add it to `BLOCK_SINKHOLE_IPS`, otherwise they are reported as
 *not blocked*. `dns-dnssec.sh` proves that the resolver you query delivers
 validated answers -- a non-validating forwarder in front of a validating
 upstream passes too. Set `DNSSEC_CD_CONFIRM=1` to also prove that the SERVFAIL
-for the broken domain comes from validation, not from an upstream outage.
+for the broken domain comes from validation, not from an upstream outage; the
+answer with checking disabled must then also come back *without* `ad`. It is
+opt-in because it adds a query and some forwarders do not pass the CD bit on.
+
+`BLOCK_CHECK_AAAA=1` applies the blocking rules to the AAAA query as well. A
+blocker that sinkholes A records but lets AAAA through still serves ads to
+every IPv6-capable client; this catches it. A domain without any IPv6
+address passes the AAAA half trivially (NODATA), so pick test domains that
+really have AAAA records when you rely on it.
+
+The checks call curl with `-q`, so a `~/.curlrc` of the user running them (a
+proxy, `fail`, `location` ...) cannot change where pushes go or how answers are
+read. Proxy *environment variables* (`https_proxy` etc.) are still honoured
+on purpose -- some networks need them.
 
 Overlapping runs of the same check are prevented with `flock` (a `mkdir` lock
 where `flock` is missing); every external command runs under `timeout` with a
@@ -156,6 +169,21 @@ is optional. Behaviour that changed on purpose:
 - **`dns-dnssec.sh` works with dig** (it used drill-only flags before).
 - Placeholder tokens and group/world-writable configs are rejected.
 
+### Upgrading to 1.0.0
+
+Configs stay compatible; `BLOCK_CHECK_AAAA` and `HTTP_MAX_BYTES` are new and
+optional. Stricter on purpose:
+
+- An archive whose gzip/bz2/xz checksum or trailer is damaged fails
+  (`backup-archive.sh` used to stop at the tar end marker and never read it).
+- JSON with a duplicate key -- a Kuma push answer, the `http-json.sh` body,
+  nvme-cli/smartctl JSON -- is rejected instead of silently using the last value.
+- `http-json.sh` stops downloading at `HTTP_MAX_BYTES` (default 1 MiB, the
+  same limit as before, which used to be applied only after the whole body was
+  on disk).
+- `DNSSEC_CD_CONFIRM=1` additionally fails when the CD answer claims `ad`.
+- `~/.curlrc` is ignored.
+
 ## Tests
 
 ```bash
@@ -179,6 +207,10 @@ failure went to the production monitor and turned it red.
 
 Tests that need a tool which is not installed (typically `drill` on macOS)
 are listed as *not executed* in the summary -- never silently passed.
+
+`tests/secrets-guard.sh` (also run in CI) fails when a real `*.env` file is
+tracked, when `config.example.env` holds anything but placeholders, or when a
+Kuma push URL with a token appears anywhere in the repository.
 
 ## Platforms
 

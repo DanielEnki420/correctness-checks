@@ -12,7 +12,9 @@
 # SERVFAIL. A timeout or a crashed resolver is "cannot verify", not "rejected".
 # Optional (DNSSEC_CD_CONFIRM=1): the same query with checking disabled (CD)
 # must then succeed, proving the SERVFAIL came from validation and not from a
-# broken upstream.
+# broken upstream. That answer must NOT carry the 'ad' flag: data that failed
+# validation can never be "authenticated", so a resolver claiming it is not
+# validating what it says it validates.
 set -uo pipefail
 . "$(dirname "$0")/../lib/common.sh"
 . "$(dirname "$0")/../lib/resolver.sh"
@@ -54,6 +56,8 @@ if [ "$DNSSEC_CD_CONFIRM" = 1 ]; then
   cc_dns_query "$DNSSEC_BAD" A dnssec cd
   { [ "$DNS_STATE" = ok ] && [ "$DNS_RCODE" = NOERROR ] && has_address; } \
     || cc_fail "$DNSSEC_BAD also fails with checking disabled ($DNS_STATE ${DNS_RCODE:-}) -- SERVFAIL not caused by validation"
+  ! cc_dns_has_flag ad \
+    || cc_fail "$DNSSEC_BAD with checking disabled is flagged 'ad' (authenticated) -- resolver's 'ad' cannot be trusted"
 fi
 
 cc_ok "valid signature authenticated, broken signature rejected"

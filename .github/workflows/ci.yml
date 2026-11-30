@@ -30,6 +30,10 @@ jobs:
           python3 -m pip install --user --quiet ruff==0.17.6
           ~/.local/bin/ruff check .
           ~/.local/bin/ruff format --check .
+      - name: Secrets guard
+        # GitHub secret scanning + push protection are on for the repo, but
+        # Kuma push tokens have no provider pattern. See tests/secrets-guard.sh.
+        run: tests/secrets-guard.sh
 
   test:
     # Same suite on x86_64 and on ARM64 (the Raspberry Pi architecture).

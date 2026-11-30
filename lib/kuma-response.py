@@ -13,6 +13,18 @@ import json
 import sys
 
 
+def no_duplicates(pairs):
+    """object_pairs_hook: reject {"k": 1, "k": 2}. json.loads would silently keep
+    the LAST value, so a document could say two things and we would believe
+    whichever came second."""
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key '{key}'")
+        seen[key] = value
+    return seen
+
+
 def main():
     raw = sys.stdin.buffer.read(65537)
     if len(raw) > 65536:
@@ -23,8 +35,11 @@ def main():
         print("empty response body")
         return 1
     try:
-        data = json.loads(text)
-    except ValueError:
+        data = json.loads(text, object_pairs_hook=no_duplicates)
+    except ValueError as e:
+        if str(e).startswith("duplicate key"):
+            print(f"response has a {e} -- ambiguous, cannot tell if the push was accepted")
+            return 1
         snippet = " ".join(text[:80].split())
         print(f"response is not JSON: {snippet!r}")
         return 1

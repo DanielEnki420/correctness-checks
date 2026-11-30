@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assert that a JSON document on stdin holds a real number >= a minimum.
 
-Usage:  json-assert.py <dotted.path> <min>
+Usage:  json-assert.py <dotted.path> <min> [max-bytes]
 
 The path walks objects by key and arrays by index (items.0.count). The value
 must be an actual JSON number: "42" (a string), true (a boolean -- Python
@@ -15,6 +15,19 @@ it does not, 2 on bad arguments.
 import json
 import math
 import sys
+
+
+def no_duplicates(pairs):
+    """object_pairs_hook: reject {"k": 1, "k": 2}. json.loads would silently keep
+    the LAST value, so a document could say two things and we would believe
+    whichever came second."""
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key '{key}'")
+        seen[key] = value
+    return seen
+
 
 MAX_BYTES = 1024 * 1024
 
@@ -39,9 +52,15 @@ def walk(data, path):
 
 
 def main():
-    if len(sys.argv) != 3:
-        print("usage: json-assert.py <dotted.path> <min>")
+    if len(sys.argv) not in (3, 4):
+        print("usage: json-assert.py <dotted.path> <min> [max-bytes]")
         return 2
+    max_bytes = MAX_BYTES
+    if len(sys.argv) == 4:
+        if not sys.argv[3].isdigit() or int(sys.argv[3]) < 1:
+            print(f"max-bytes '{sys.argv[3]}' is not a positive integer")
+            return 2
+        max_bytes = int(sys.argv[3])
     path = sys.argv[1]
     try:
         minimum = float(sys.argv[2])
@@ -52,15 +71,15 @@ def main():
         print("empty path or non-finite minimum")
         return 2
 
-    raw = sys.stdin.buffer.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        print(f"response larger than {MAX_BYTES} bytes -- refusing to parse")
+    raw = sys.stdin.buffer.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        print(f"response larger than {max_bytes} bytes -- refusing to parse")
         return 1
     if not raw.strip():
         print("empty response body")
         return 1
     try:
-        doc = json.loads(raw.decode("utf-8"), parse_constant=reject_constant)
+        doc = json.loads(raw.decode("utf-8"), parse_constant=reject_constant, object_pairs_hook=no_duplicates)
     except (ValueError, UnicodeDecodeError) as e:
         print(f"response is not valid JSON: {e}")
         return 1

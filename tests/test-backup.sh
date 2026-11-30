@@ -51,6 +51,8 @@ backup_case "marker is a symlink"                 1 down "link"                 
 backup_case "appended later copy is empty (last entry wins)" 1 down "0 bytes"       "$M=payload" "$M="
 backup_case "archive without any entries"         1 down "no entries"
 backup_case "truncated / corrupt archive"         1 down "corrupt"                  "$M=payload" "data/pad=$(printf '%2000s' x)" --truncate
+backup_case "gzip CRC32 wrong, data intact (final audit 1)" 1 down "corrupt"         "$M=payload" --bad-crc
+backup_case "gzip trailer missing (final audit 1)" 1 down "corrupt"                  "$M=payload" --no-trailer
 backup_case "SQLite check: real database passes"  0 up   "integrity ok"             "$M@$T/good.db" -- BACKUP_SQLITE_CHECK=1
 backup_case "SQLite check: not a database"        1 down "not a SQLite database"    "$M=just some text" -- BACKUP_SQLITE_CHECK=1
 backup_case "SQLite check: corrupted database"    1 down "integrity check failed"   "$M@$T/corrupt.db" -- BACKUP_SQLITE_CHECK=1
