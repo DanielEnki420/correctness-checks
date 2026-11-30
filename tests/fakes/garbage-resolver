@@ -1,0 +1,3 @@
+#!/bin/sh
+# A resolver that exits 0 but prints no DNS response at all.
+echo "hello, this is not dig output"

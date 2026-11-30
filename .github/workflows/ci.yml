@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck -x -P SCRIPTDIR checks/*.sh lib/*.sh tests/*.sh tests/fakes/*
+      - name: Ruff
+        run: |
+          python3 -m pip install --user --quiet ruff==0.17.6
+          ~/.local/bin/ruff check .
+          ~/.local/bin/ruff format --check .
+
+  test:
+    # Same suite on x86_64 and on ARM64 (the Raspberry Pi architecture).
+    # Every DNS test runs with both dig and drill; a missing tool is a failure
+    # here (CC_TEST_REQUIRE_ALL=1), not a skip.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dnsutils ldnsutils curl python3 util-linux coreutils
+      - name: Environment
+        run: |
+          uname -a
+          bash --version | head -1
+          python3 --version
+          dig -v 2>&1
+          drill -v | head -1
+          flock --version
+      - name: Functional tests
+        run: CC_TEST_REQUIRE_ALL=1 tests/run-tests.sh

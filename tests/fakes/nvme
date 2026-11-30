@@ -1,0 +1,15 @@
+#!/bin/sh
+# Test stand-in for nvme-cli. Behaviour via FAKE_NVME_MODE:
+#   json      -o json prints $FAKE_NVME_JSON, text prints $FAKE_NVME_TEXT
+#   nojson    -o json fails (old/limited nvme-cli), text works
+#   emptyjson -o json prints nothing, text works
+#   fail      every call fails
+#   hang      every call hangs and ignores SIGTERM
+case " $* " in *" -o json "*) json=1 ;; *) json=0 ;; esac
+case "${FAKE_NVME_MODE:-json}" in
+  json)      if [ $json = 1 ]; then cat "$FAKE_NVME_JSON"; else cat "$FAKE_NVME_TEXT"; fi ;;
+  nojson)    if [ $json = 1 ]; then echo "unrecognized option '-o'" >&2; exit 1; fi; cat "$FAKE_NVME_TEXT" ;;
+  emptyjson) if [ $json = 1 ]; then exit 0; fi; cat "$FAKE_NVME_TEXT" ;;
+  fail)      echo "open: Permission denied" >&2; exit 2 ;;
+  hang)      trap '' TERM; sleep 60 ;;
+esac

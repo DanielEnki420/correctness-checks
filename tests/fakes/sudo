@@ -1,0 +1,4 @@
+#!/bin/sh
+# Test stand-in for sudo: drop "-n" and run the command unprivileged.
+[ "${1:-}" = "-n" ] && shift
+exec "$@"

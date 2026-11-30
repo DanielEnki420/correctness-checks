@@ -1,0 +1,11 @@
+# Python helpers must run on the system python3 of Debian bullseye and newer.
+target-version = "py39"
+line-length = 110
+
+[lint]
+select = ["E", "F", "W", "B", "I", "UP", "N", "SIM", "PL"]
+ignore = [
+  "PLR2004",  # magic values: limits like 255 are the NVMe spec, not magic
+  "PLR0911", "PLR0912", "PLR0915",  # small CLI helpers, early returns are clearer
+  "PLW2901",
+]

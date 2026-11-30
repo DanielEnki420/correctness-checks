@@ -1,0 +1,33 @@
+{
+  "_comment": "Behaviour of tests/dns-stub.py per name. Unknown names get NXDOMAIN.",
+  "control.test":       {"a": ["93.184.215.14"]},
+  "control-null.test":  {"a": ["0.0.0.0"]},
+  "control-empty.test": {"rcode": "NOERROR"},
+  "control-sf.test":    {"rcode": "SERVFAIL"},
+  "control-nx.test":    {"rcode": "NXDOMAIN"},
+  "control-drop.test":  {"drop": true},
+
+  "ads-null.test":      {"a": ["0.0.0.0"]},
+  "ads-nx.test":        {"rcode": "NXDOMAIN"},
+  "ads-nodata.test":    {"rcode": "NOERROR"},
+  "ads-refused.test":   {"rcode": "REFUSED"},
+  "ads-sinkhole.test":  {"a": ["192.168.1.53"]},
+  "ads-cname.test":     {"cname": "blocked.sink.test", "a": ["0.0.0.0"]},
+  "ads-real.test":      {"a": ["203.0.113.7"]},
+  "ads-mixed.test":     {"a": ["0.0.0.0", "203.0.113.8"]},
+  "ads-sf.test":        {"rcode": "SERVFAIL"},
+  "ads-drop.test":      {"drop": true},
+  "ads-garbage.test":   {"garbage": true},
+
+  "signed.test":        {"a": ["192.0.2.1"], "ad": true, "rrsig": true},
+  "unsigned.test":      {"a": ["192.0.2.2"]},
+  "signed-nx.test":     {"rcode": "NXDOMAIN", "ad": true},
+  "signed-nodata.test": {"rcode": "NOERROR", "ad": true},
+  "signed-sf.test":     {"rcode": "SERVFAIL"},
+  "broken.test":        {"rcode": "SERVFAIL", "cd": {"a": ["192.0.2.66"]}},
+  "broken-dead.test":   {"rcode": "SERVFAIL"},
+  "broken-accepted.test": {"a": ["192.0.2.67"]},
+  "broken-nx.test":     {"rcode": "NXDOMAIN"},
+  "broken-refused.test": {"rcode": "REFUSED"},
+  "broken-drop.test":   {"drop": true}
+}

@@ -10,6 +10,7 @@ replaces the piped data and the script sees an empty input. Same trap applies
 to `python3 -c "..."` with double quotes, where the shell expands $ and
 backticks inside your source before Python ever sees it.
 """
+
 import json
 import sys
 
