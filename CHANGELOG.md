@@ -4,7 +4,7 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] -- not yet released
+## [1.0.0] -- 2026-11-30
 
 First versioned release. It bundles the external audit (PR #1, see
 [docs/AUDIT-2026-11.md](docs/AUDIT-2026-11.md)) and the final review before
@@ -61,3 +61,5 @@ Release notes: [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md).
 ## Initial publication -- 2026-09-03 (no version number)
 
 Initial publication: five check templates and a template for your own.
+
+[1.0.0]: https://github.com/DanielEnki420/correctness-checks/releases/tag/v1.0.0
