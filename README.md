@@ -183,12 +183,17 @@ are listed as *not executed* in the summary -- never silently passed.
 ## Platforms
 
 Tested on **Linux aarch64** (Debian 12 bookworm and Debian 13 trixie, the
-bases of Raspberry Pi OS) and **macOS arm64** (bash 3.2, BSD userland); CI runs
-the full suite with dig and drill on Ubuntu 24.04 x86_64 and ARM64. Not
-verified on real Raspberry Pi hardware or against a physical NVMe drive -- the
-SMART parsing is tested with fixtures built from nvme-cli's JSON printer
-(`avail_spare`, `spare_thresh`, `percent_used`, ...). Run
-`tests/run-tests.sh` on the Pi itself before relying on it there.
+bases of Raspberry Pi OS), on a **Raspberry Pi 5** (Raspberry Pi OS trixie,
+real NVMe with nvme-cli 2.13, real Pi-hole + Unbound) and on **macOS arm64**
+(bash 3.2, BSD userland); CI runs the full suite with dig and drill on Ubuntu
+24.04 x86_64 and ARM64.
+
+**Pi-hole in front of Unbound:** Pi-hole with its own DNSSEC switched off
+(`dns.dnssec = false`, the usual setup when Unbound validates) strips the `ad`
+flag. `dns-dnssec.sh` then reports "NOT validated" although Unbound validates.
+Point the DNSSEC check at Unbound itself, e.g.
+`RESOLVER_CMD="docker exec unbound drill"`, `RESOLVER_HOST=<unbound IP>`,
+`RESOLVER_PORT=5335`; keep `dns-blocking.sh` pointed at Pi-hole.
 
 ## Three traps worth knowing
 
