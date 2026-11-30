@@ -1,6 +1,6 @@
-# correctness-checks 1.0.0 -- release notes (draft)
+# correctness-checks 1.0.0 -- release notes
 
-> Draft. Not tagged or released yet; the owner decides when.
+Released 2026-11-30.
 
 Monitoring templates for Uptime Kuma that check whether a service still
 **does its job** -- not whether it answers. 1.0.0 is the first versioned
@@ -39,7 +39,7 @@ the first version" and "Upgrading to 1.0.0". The short version:
 |---|---|
 | Debian 12 / 13, aarch64 (containers, non-root, dig + drill) | full suite passed |
 | Debian 12, x86_64 (container, non-root, dig + drill) | full suite passed |
-| Ubuntu 24.04, x86_64 + ARM64 (GitHub Actions) | see the CI runs of the release commit |
+| Ubuntu 24.04, x86_64 + ARM64 (GitHub Actions) | full suite passed (PR #1, PR #2) |
 | macOS arm64, bash 3.2 | passed; drill tests not executed |
 | Raspberry Pi 5, Raspberry Pi OS trixie, real NVMe, real Pi-hole/Unbound | suite passed (DNS tests not executed on the host); live checks green |
 
