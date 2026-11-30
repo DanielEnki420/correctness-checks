@@ -41,5 +41,5 @@ The test stubs (`tests/kuma-stub.py`, `tests/dns-stub.py`,
 | Debian 12 bookworm, **x86_64** (Docker `linux/amd64`, emulated on Apple Silicon) | same, non-root | all passed, dig + drill |
 | macOS 27, arm64, bash 3.2 | `tests/run-tests.sh` | all passed; drill tests not executed (not installed) |
 | Ubuntu 24.04 x86_64 + ARM64 | GitHub Actions | see the workflow runs |
-| Raspberry Pi 5, Raspberry Pi OS (Debian 13 trixie), aarch64, nvme-cli 2.13 | `tests/run-tests.sh` (no dig/drill on the host) | 294 passed, DNS tests not executed |
+| Raspberry Pi 5, Raspberry Pi OS (Debian 13 trixie), aarch64, nvme-cli 2.13 | `tests/run-tests.sh` (no dig/drill on the host) | 312 passed with v1.0.0 (294 with the suite of PR #1), DNS tests not executed |
 | same Pi, real NVMe + real Pi-hole/Unbound, pushes to a local stub | `disk-smart.sh`, `dns-dnssec.sh`, `dns-blocking.sh` via `docker exec` | SMART healthy via JSON and text; DNSSEC validated + rejected (against Unbound); 2/2 blocked |

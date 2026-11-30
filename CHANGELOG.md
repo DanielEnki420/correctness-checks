@@ -4,6 +4,12 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `docs/DEPENDENCIES.md`: Raspberry Pi 5 result updated to the v1.0.0 run
+  (312 passed); it still showed the earlier 294.
+
 ## [1.0.0] -- 2026-11-30
 
 First versioned release. It bundles the external audit (PR #1, see
