@@ -208,6 +208,13 @@ failure went to the production monitor and turned it red.
 Tests that need a tool which is not installed (typically `drill` on macOS)
 are listed as *not executed* in the summary -- never silently passed.
 
+`tests/integration/kuma-integration.sh` (also run in CI, needs Docker) runs
+the checks against a **real** Uptime Kuma: a throwaway container on
+`127.0.0.1`, image pinned by digest, removed afterwards. It proves that Kuma
+stores the status and the message exactly as sent (umlauts, `&`, `#`, `%`,
+`+`, quotes) and that an unknown token, a paused monitor or a stopped Kuma
+end with exit `3`.
+
 `tests/secrets-guard.sh` (also run in CI) fails when a real `*.env` file is
 tracked, when `config.example.env` holds anything but placeholders, or when a
 Kuma push URL with a token appears anywhere in the repository.
